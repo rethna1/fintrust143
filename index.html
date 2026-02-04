@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mutual Fund Scheme Comparison | FinTrust Creations</title>
+
+<!-- iOS-safe viewport -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+*{
+  box-sizing:border-box;
+}
+
+html, body{
+  margin:0;
+  padding:0;
+  width:100%;
+  overflow-x:hidden;
+  font-family:Arial, sans-serif;
+  background:#f4f6f8;
+}
+
+.container{
+  max-width:720px;
+  margin:20px auto;
+  padding:12px;
+}
+
+.card{
+  background:#fff;
+  border-radius:14px;
+  box-shadow:0 6px 18px rgba(0,0,0,0.08);
+  padding:18px;
+}
+
+/* HEADER WITH LOGO */
+.header{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin-bottom:16px;
+}
+
+.logo{
+  width:48px;
+  height:48px;
+  border-radius:50%;
+  background:#18a572;
+  color:#fff;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:bold;
+  font-size:18px;
+}
+
+.brand{
+  font-size:22px;
+  font-weight:bold;
+  color:#18a572;
+}
+
+h2{
+  text-align:center;
+  margin:10px 0 16px;
+  color:#2e7d32;
+}
+
+.field{
+  position:relative;
+  margin-bottom:12px;
+}
+
+.input{
+  width:100%;
+  padding:12px;
+  font-size:16px;
+  border-radius:8px;
+  border:1px solid #ccc;
+}
+
+.suggestions{
+  position:absolute;
+  top:100%;
+  left:0;
+  right:0;
+  background:#fff;
+  border:1px solid #ddd;
+  border-radius:8px;
+  max-height:160px;
+  overflow-y:auto;
+  display:none;
+  z-index:1000;
+}
+
+.item{
+  padding:10px;
+  font-size:14px;
+  cursor:pointer;
+  border-bottom:1px solid #eee;
+}
+
+.item:hover{
+  background:#f1f8f4;
+}
+
+button{
+  width:100%;
+  padding:12px;
+  font-size:16px;
+  background:#2e7d32;
+  color:#fff;
+  border:none;
+  border-radius:8px;
+  cursor:pointer;
+}
+
+.table{
+  width:100%;
+  border-collapse:collapse;
+  margin-top:16px;
+  table-layout:fixed;
+}
+
+.table th,
+.table td{
+  border:1px solid #ddd;
+  padding:10px;
+  font-size:14px;
+  text-align:center;
+  word-break:break-word;
+}
+
+.table th{
+  background:#e8f5e9;
+  color:#2e7d32;
+}
+
+.error{
+  text-align:center;
+  color:#c62828;
+  margin-top:10px;
+}
+
+/* FOOTER */
+.footer{
+  text-align:center;
+  font-size:12px;
+  margin-top:16px;
+  color:#777;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <div class="card">
+
+    <!-- BRAND HEADER -->
+    <div class="header">
+      <div class="logo">FC</div>
+      <div class="brand">FinTrust Creations</div>
+    </div>
+
+    <h2>Mutual Fund Scheme Comparison</h2>
+
+    <div class="field">
+      <input id="s1" class="input" placeholder="Select Scheme 1" autocomplete="off">
+      <div id="sug1" class="suggestions"></div>
+    </div>
+
+    <div class="field">
+      <input id="s2" class="input" placeholder="Select Scheme 2" autocomplete="off">
+      <div id="sug2" class="suggestions"></div>
+    </div>
+
+    <button onclick="compare()">Compare Schemes</button>
+
+    <div id="result"></div>
+    <div id="error" class="error"></div>
+
+    <!-- COPYRIGHT FOOTER -->
+    <div class="footer">
+      © <span id="copyrightYear"></span> FinTrust Creations. All rights reserved.
+      <br>
+      Mutual fund investments are subject to market risks. Read all scheme related documents carefully.
+      <br>
+      Returns are CAGR & indicative only. Source: AMFI
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* AUTO YEAR — GUARANTEED */
+document.getElementById("copyrightYear").textContent =
+  new Date().getFullYear();
+
+/* MF LOGIC */
+let schemes=[], c1="", c2="";
+
+fetch("https://api.mfapi.in/mf")
+  .then(r=>r.json())
+  .then(d=>schemes=d);
+
+function setup(inputId,sugId,setCode){
+  const input=document.getElementById(inputId);
+  const sug=document.getElementById(sugId);
+
+  input.addEventListener("input",()=>{
+    const q=input.value.toLowerCase();
+    sug.innerHTML="";
+    setCode("");
+
+    if(q.length<3){
+      sug.style.display="none";
+      return;
+    }
+
+    schemes.filter(s=>s.schemeName.toLowerCase().includes(q))
+      .slice(0,10)
+      .forEach(s=>{
+        const d=document.createElement("div");
+        d.className="item";
+        d.textContent=s.schemeName;
+        d.onclick=()=>{
+          setCode(s.schemeCode);
+          input.value=s.schemeName;
+          sug.style.display="none";
+          input.blur();
+        };
+        sug.appendChild(d);
+      });
+
+    sug.style.display="block";
+  });
+}
+
+setup("s1","sug1",v=>c1=v);
+setup("s2","sug2",v=>c2=v);
+
+function parseDate(d){
+  const p=d.split("-");
+  return new Date(p[2],p[1]-1,p[0]);
+}
+
+function findNAV(list,date){
+  return list.find(n=>parseDate(n.date)<=date);
+}
+
+function cagr(c,p,y){
+  return ((c/p)**(1/y)-1)*100;
+}
+
+function getReturn(list,latest,y){
+  const t=new Date();
+  t.setFullYear(t.getFullYear()-y);
+  const o=findNAV(list,t);
+  return o?cagr(latest.nav,o.nav,y).toFixed(2)+"%":"NA";
+}
+
+async function load(code){
+  const r=await fetch("https://api.mfapi.in/mf/"+code);
+  const d=await r.json();
+  const latest=findNAV(d.data,new Date());
+  return {meta:d.meta,data:d.data,latest};
+}
+
+async function compare(){
+  const res=document.getElementById("result");
+  const err=document.getElementById("error");
+  res.innerHTML="";
+  err.textContent="";
+
+  if(!c1||!c2){
+    err.textContent="Please select both schemes.";
+    return;
+  }
+
+  const a=await load(c1);
+  const b=await load(c2);
+
+  res.innerHTML=`
+  <table class="table">
+    <tr><th>Parameter</th><th>Scheme 1</th><th>Scheme 2</th></tr>
+    <tr><td>Scheme Name</td><td>${a.meta.scheme_name}</td><td>${b.meta.scheme_name}</td></tr>
+    <tr><td>Fund House</td><td>${a.meta.fund_house}</td><td>${b.meta.fund_house}</td></tr>
+    <tr><td>Category</td><td>${a.meta.scheme_category}</td><td>${b.meta.scheme_category}</td></tr>
+    <tr><td>Latest NAV</td><td>₹ ${a.latest.nav}</td><td>₹ ${b.latest.nav}</td></tr>
+    <tr><td>NAV Date</td><td>${a.latest.date}</td><td>${b.latest.date}</td></tr>
+    <tr><td>1 Year</td><td>${getReturn(a.data,a.latest,1)}</td><td>${getReturn(b.data,b.latest,1)}</td></tr>
+    <tr><td>3 Years</td><td>${getReturn(a.data,a.latest,3)}</td><td>${getReturn(b.data,b.latest,3)}</td></tr>
+    <tr><td>5 Years</td><td>${getReturn(a.data,a.latest,5)}</td><td>${getReturn(b.data,b.latest,5)}</td></tr>
+    <tr><td>10 Years</td><td>${getReturn(a.data,a.latest,10)}</td><td>${getReturn(b.data,b.latest,10)}</td></tr>
+    <tr><td>15 Years</td><td>${getReturn(a.data,a.latest,15)}</td><td>${getReturn(b.data,b.latest,15)}</td></tr>
+  </table>
+  `;
+
+  s1.value=""; s2.value="";
+  c1=""; c2="";
+}
+</script>
+
+<!-- BACK BUTTON - LEFT ARROW (Same style as scroll top) -->
+<style>
+#backBtn {
+  position: fixed;
+  left: 20px;
+  bottom: 25px;
+  width: 55px;
+  height: 55px;
+  background-color: #f2f2f2;  /* off-white */
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+}
+
+#backBtn svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #000000;      /* BLACK arrow */
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Hover effect */
+#backBtn:hover {
+  background-color: #e6e6e6;
+  box-shadow: 0 6px 15px rgba(0,0,0,0.3);
+}
+</style>
+
+<a href="main-landing-page.html" id="backBtn" title="Back">
+  <svg viewBox="0 0 24 24">
+    <!-- LEFT POINTING ARROW (same style as scroll button) -->
+    <path d="M15 6l-6 6 6 6" />
+  </svg>
+</a>
+
+<!-- BACK BUTTON - LEFT ARROW (Same style as scroll top) -->
+<style>
+#backBtn {
+  position: fixed;
+  left: 20px;
+  bottom: 25px;
+  width: 55px;
+  height: 55px;
+  background-color: #f2f2f2;  /* off-white */
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+}
+
+#backBtn svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #000000;      /* BLACK arrow */
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Hover effect */
+#backBtn:hover {
+  background-color: #e6e6e6;
+  box-shadow: 0 6px 15px rgba(0,0,0,0.3);
+}
+</style>
+
+<a href="https://rethna1.github.io/fintrust140/" id="backBtn" title="Back">
+  <svg viewBox="0 0 24 24">
+    <!-- LEFT POINTING ARROW (same style as scroll button) -->
+    <path d="M15 6l-6 6 6 6" />
+  </svg>
+</a>
+
+</body>
+</html>
+
+
